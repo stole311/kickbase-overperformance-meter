@@ -1,4 +1,4 @@
-# Liga-Vergleich für Kickbase
+# Kickbase Overperformance Meter
 
 Zeigt pro Manager die Summe der Punkteschnitte aller aufgestellten Spieler
 ("Ø-Erwartung"), die Punkte am Spieltag und die Differenz. Die Tabelle lässt
@@ -14,8 +14,8 @@ sich per Klick auf die Spaltenköpfe sortieren.
 Voraussetzung: Node.js 22.18 oder neuer.
 
 ```bash
-git clone https://github.com/stole311/kickbase-calculations.git
-cd kickbase-calculations
+git clone https://github.com/stole311/kickbase-overperformance-meter.git
+cd kickbase-overperformance-meter
 npm install
 npm run dev
 ```

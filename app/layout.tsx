@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Liga-Vergleich",
+  title: "Kickbase Overperformance Meter",
   description: "Spieltagspunkte und Punkteschnitt der Manager im Vergleich",
 };
 

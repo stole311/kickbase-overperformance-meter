@@ -52,7 +52,7 @@ export default async function Home({
     <main>
       <header>
         <div>
-          <h1>{league?.name ?? "Liga-Vergleich"}</h1>
+          <h1>{league?.name ?? "Kickbase Overperformance Meter"}</h1>
           <div className="muted">
             {comparison?.day != null
               ? `Spieltag ${comparison.day}`

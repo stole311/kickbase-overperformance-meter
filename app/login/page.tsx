@@ -8,7 +8,7 @@ export default async function LoginPage() {
   return (
     <main className="login">
       <div className="card">
-        <h1>Liga-Vergleich</h1>
+        <h1>Kickbase Overperformance Meter</h1>
         <p className="muted">Melde dich mit deinen Kickbase-Zugangsdaten an.</p>
         <LoginForm />
       </div>
