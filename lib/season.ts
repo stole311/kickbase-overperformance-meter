@@ -1,4 +1,17 @@
-import type { ManagerRow } from "./compare.ts";
+import { FIRST_RATED_DAY, type ManagerRow } from "./compare.ts";
+
+/**
+ * Spieltage des gewählten Zeitraums. null steht für den ersten bzw. neuesten
+ * Spieltag. Werte außerhalb der Saison werden begrenzt, vertauschte getauscht.
+ */
+export function selectDays(latestDay: number, from: number | null, to: number | null): number[] {
+  if (latestDay < FIRST_RATED_DAY) return [];
+  const clamp = (day: number) => Math.min(Math.max(day, FIRST_RATED_DAY), latestDay);
+  const a = clamp(from ?? FIRST_RATED_DAY);
+  const b = clamp(to ?? latestDay);
+  const first = Math.min(a, b);
+  return Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => first + i);
+}
 
 export interface SeasonDay {
   day: number;

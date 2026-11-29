@@ -2,7 +2,6 @@ import "server-only";
 import {
   compareManager,
   currentSeason,
-  FIRST_RATED_DAY,
   isDayFinished,
   isDayUpcoming,
   type ManagerRow,
@@ -16,7 +15,7 @@ import {
   type Ranking,
   type Season,
 } from "./kickbase/parse.ts";
-import { summarizeSeason, type SeasonRow } from "./season.ts";
+import { selectDays, summarizeSeason, type SeasonRow } from "./season.ts";
 
 const LIVE_TTL = 60;
 const PLAYER_TTL = 5 * 60;
@@ -120,6 +119,9 @@ export async function loadMatchday(
 
 export interface SeasonData {
   rows: SeasonRow[];
+  latestDay: number;
+  /** Gewählter Zeitraum, null, solange es keinen wertbaren Spieltag gibt. */
+  range: { from: number; to: number } | null;
   /** Spieltage, die in die Wertung eingehen. */
   ratedDays: number[];
   /** Laufender Spieltag, der mit seinem Zwischenstand in die Wertung eingeht. */
@@ -129,13 +131,15 @@ export interface SeasonData {
   noPerformanceData: boolean;
 }
 
-export async function loadSeason(token: string, leagueId: string): Promise<SeasonData> {
+export async function loadSeason(
+  token: string,
+  leagueId: string,
+  from: number | null,
+  to: number | null,
+): Promise<SeasonData> {
   const latest = await latestRanking(token, leagueId);
   const latestDay = latest.day ?? 0;
-  const days = Array.from(
-    { length: Math.max(0, latestDay - FIRST_RATED_DAY + 1) },
-    (_, i) => FIRST_RATED_DAY + i,
-  );
+  const days = selectDays(latestDay, from, to);
 
   const loaded = await Promise.all(
     days.map(async (day) => ({
@@ -167,6 +171,8 @@ export async function loadSeason(token: string, leagueId: string): Promise<Seaso
 
   return {
     rows: summarizeSeason(latest.managers, matchdays),
+    latestDay,
+    range: days.length ? { from: days[0], to: days[days.length - 1] } : null,
     ratedDays: matchdays.map((m) => m.day),
     runningDay,
     failedDays: loaded.filter((l) => !l.ranking).map((l) => l.day),

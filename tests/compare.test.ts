@@ -13,7 +13,7 @@ import {
   parsePlayerName,
   parseRanking,
 } from "../lib/kickbase/parse.ts";
-import { summarizeSeason } from "../lib/season.ts";
+import { selectDays, summarizeSeason } from "../lib/season.ts";
 import { nextSort, sortRows, type Sort } from "../lib/sort.ts";
 
 // Erfundene Werte im Format der Kickbase-Antworten.
@@ -113,6 +113,15 @@ test("Saisonwertung summiert alle Spieltage mit vollständigen Daten", () => {
   assert.deepEqual(first.days.map((d) => d.day), [2, 3]);
   assert.equal(second.ratedDays, 0);
   assert.equal(second.difference, null);
+});
+
+test("wählt die Spieltage des Zeitraums", () => {
+  assert.deepEqual(selectDays(5, null, null), [2, 3, 4, 5]);
+  assert.deepEqual(selectDays(5, 3, 4), [3, 4]);
+  assert.deepEqual(selectDays(5, 4, 3), [3, 4]);
+  assert.deepEqual(selectDays(5, 1, 99), [2, 3, 4, 5]);
+  assert.deepEqual(selectDays(5, 5, null), [5]);
+  assert.deepEqual(selectDays(1, null, null), []);
 });
 
 test("sortiert in beide Richtungen, fehlende Werte bleiben am Ende", () => {

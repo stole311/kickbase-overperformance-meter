@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { loadLeagues, loadMatchday } from "@/lib/dashboard";
 import { readSession } from "@/lib/session";
 import { ComparisonTable } from "./comparison-table";
+import { dayParam } from "./format";
 import { Header, LoadError, Toolbar } from "./shell";
 
 export default async function MatchdayPage({
@@ -13,7 +14,7 @@ export default async function MatchdayPage({
   if (!session) redirect("/login");
 
   const { liga, tag } = await searchParams;
-  const requestedDay = typeof tag === "string" && /^\d{1,2}$/.test(tag) ? Number(tag) : null;
+  const requestedDay = dayParam(tag);
 
   let data;
   try {
