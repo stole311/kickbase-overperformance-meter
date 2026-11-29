@@ -4,7 +4,8 @@ Zeigt, welcher Manager über- oder unterperformt:
 
 - **Spieltag:** für jeden bisherigen Spieltag die Ø-Erwartung, die Punkte und die
   Differenz je Manager.
-- **Saisonwertung:** Summe und Mittelwert dieser Differenzen über die Saison.
+- **Saisonwertung:** Summe und Mittelwert dieser Differenzen über die Saison oder
+  einen wählbaren Spieltagszeitraum.
 
 Die Ø-Erwartung ist die Summe der Punkteschnitte, die die aufgestellten Spieler
 **vor** dem jeweiligen Spieltag in der laufenden Saison hatten. Spiele ohne
