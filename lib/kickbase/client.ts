@@ -80,17 +80,26 @@ export async function kickbaseLogin(email: string, password: string) {
 
 const cache = new Map<string, { until: number; value: Promise<unknown> }>();
 
-/** GET mit kurzem Zwischenspeicher, getrennt je Token. */
-export function kickbaseGet(token: string, path: string, ttlSeconds: number): Promise<unknown> {
+/**
+ * GET mit Zwischenspeicher, getrennt je Token. Gespeichert wird das Ergebnis von
+ * "parse", damit nicht die vollen Antworten im Arbeitsspeicher liegen. Je Pfad
+ * muss deshalb immer dieselbe Funktion verwendet werden.
+ */
+export function kickbaseGet<T>(
+  token: string,
+  path: string,
+  ttlSeconds: number,
+  parse: (body: unknown) => T,
+): Promise<T> {
   const owner = createHash("sha256").update(token).digest("base64url");
   const cacheKey = `${owner} ${path}`;
   const now = Date.now();
   const hit = cache.get(cacheKey);
-  if (hit && hit.until > now) return hit.value;
+  if (hit && hit.until > now) return hit.value as Promise<T>;
 
   const value = request(path, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
+  }).then(parse);
   cache.set(cacheKey, { until: now + ttlSeconds * 1000, value });
   value.catch(() => cache.delete(cacheKey));
 

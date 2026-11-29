@@ -21,17 +21,18 @@ export interface Ranking {
   managers: RankedManager[];
 }
 
-export interface LineupEntry {
-  id: string;
-  name: string | null;
+export interface Match {
+  day: number;
+  /** null, wenn der Spieler nicht gespielt hat oder das Spiel noch aussteht. */
   points: number | null;
   /** Anstoß als ISO-Zeitpunkt. */
   kickoff: string | null;
 }
 
-export interface Player {
-  name: string | null;
-  average: number | null;
+export interface Season {
+  /** z. B. "2026/2027" */
+  title: string;
+  matches: Match[];
 }
 
 type Raw = Record<string, unknown>;
@@ -86,17 +87,23 @@ export function parseRanking(body: unknown): Ranking {
   return { day: number(root.day), managers };
 }
 
-export function parseTeamcenter(body: unknown): LineupEntry[] {
-  // "lp" kann komplett fehlen, etwa wenn niemand aufgestellt ist.
-  return list(object(body).lp).flatMap((item) => {
+export function parsePerformance(body: unknown): Season[] {
+  // Ohne "it" hat der Spieler keine Einsätze vorzuweisen.
+  return list(object(body).it).flatMap((item) => {
     const raw = object(item);
-    const playerId = id(raw.i);
-    if (!playerId) return [];
-    return [{ id: playerId, name: text(raw.n), points: number(raw.p), kickoff: text(raw.md) }];
+    const title = text(raw.ti);
+    if (!title) return [];
+    const matches = list(raw.ph).flatMap((entry) => {
+      const match = object(entry);
+      const day = number(match.day);
+      if (day === null) return [];
+      return [{ day, points: number(match.p), kickoff: text(match.md) }];
+    });
+    return [{ title, matches }];
   });
 }
 
-export function parsePlayer(body: unknown): Player {
+export function parsePlayerName(body: unknown): string | null {
   const raw = object(body);
-  return { name: text(raw.ln) ?? text(raw.fn), average: number(raw.ap) };
+  return text(raw.ln) ?? text(raw.fn);
 }

@@ -1,8 +1,17 @@
 # Kickbase Overperformance Meter
 
-Zeigt pro Manager die Summe der Punkteschnitte aller aufgestellten Spieler
-("Ø-Erwartung"), die Punkte am Spieltag und die Differenz. Die Tabelle lässt
-sich per Klick auf die Spaltenköpfe sortieren.
+Zeigt, welcher Manager über- oder unterperformt:
+
+- **Spieltag:** für jeden bisherigen Spieltag die Ø-Erwartung, die Punkte und die
+  Differenz je Manager.
+- **Saisonwertung:** Summe und Mittelwert dieser Differenzen über die Saison.
+
+Die Ø-Erwartung ist die Summe der Punkteschnitte, die die aufgestellten Spieler
+**vor** dem jeweiligen Spieltag in der laufenden Saison hatten. Spiele ohne
+Punkte zählen nicht in den Schnitt, Spieler ohne früheren Einsatz zählen mit 0.
+Der 1. Spieltag wird nicht gewertet. Ein laufender Spieltag zählt in der
+Saisonwertung mit seinem Zwischenstand. Die Tabellen lassen sich per Klick auf
+die Spaltenköpfe sortieren.
 
 > **Hinweis:** Inoffizielles Projekt, nicht mit Kickbase verbunden. Es nutzt eine
 > undokumentierte API, die sich jederzeit ändern kann. Die Nutzung kann gegen die
@@ -33,8 +42,10 @@ Prüfen: `npm test`, `npm run typecheck`, `npm run build`.
 |---|---|
 | `lib/kickbase/client.ts` | HTTP-Zugriff, Zwischenspeicher, Begrenzung paralleler Requests |
 | `lib/kickbase/parse.ts` | Feldnamen der API, einzige Stelle bei API-Änderungen |
-| `lib/compare.ts` | Berechnung |
-| `lib/dashboard.ts` | Lädt Rangliste, Aufstellungen und Spieler |
+| `lib/compare.ts` | Berechnung je Spieltag |
+| `lib/season.ts` | Saisonwertung |
+| `lib/sort.ts` | Sortierung der Tabellen |
+| `lib/dashboard.ts` | Lädt Ranglisten, Aufstellungen und Spieler |
 | `lib/session.ts` | Verschlüsseltes Session-Cookie |
 
 ## Anmeldung und Sicherheit
