@@ -60,6 +60,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
 button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
 
 header { display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 20px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+.tabs a { color: var(--muted); font-weight: 600; text-decoration: none; padding: 6px 0; }
+.tabs a[aria-current] { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 20px 0; }
 
 .table-wrap { overflow-x: auto; padding: 0; }
@@ -84,5 +87,5 @@ tbody tr:last-child td { border-bottom: 0; }
 
 details summary { cursor: pointer; font-weight: 600; }
 details ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.9rem; }
-details li { display: grid; grid-template-columns: 1fr 4.5em 4.5em; gap: 8px; padding: 2px 0; }
+details li { display: grid; grid-template-columns: minmax(6em, 1fr); grid-auto-flow: column; grid-auto-columns: 4em; gap: 8px; padding: 2px 0; }
 details li span:not(:first-child) { text-align: right; }

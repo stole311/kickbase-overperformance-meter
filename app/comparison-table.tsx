@@ -1,76 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import {
-  DEFAULT_SORT,
-  LINEUP_SIZE,
-  nextSort,
-  sortRows,
-  type ManagerRow,
-  type SortKey,
-} from "@/lib/compare";
+import { LINEUP_SIZE, type ManagerRow } from "@/lib/compare";
+import { show, signed, tone } from "./format";
+import { SortableTable } from "./sortable-table";
 
-const format = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
-const signed = new Intl.NumberFormat("de-DE", {
-  maximumFractionDigits: 0,
-  signDisplay: "exceptZero",
-});
-const show = (value: number | null) => (value === null ? "–" : format.format(value));
-
-const COLUMNS: Array<{ key: SortKey; label: string }> = [
+const COLUMNS = [
   { key: "name", label: "Manager" },
   { key: "expected", label: "Ø-Erwartung" },
   { key: "matchdayPoints", label: "Spieltag" },
   { key: "difference", label: "Differenz" },
-];
+] as const;
+
+type Key = (typeof COLUMNS)[number]["key"];
 
 export function ComparisonTable({ rows }: { rows: ManagerRow[] }) {
-  const [sort, setSort] = useState(DEFAULT_SORT);
-
   return (
-    <div className="card table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {COLUMNS.map(({ key, label }) => {
-              const active = sort.key === key;
-              return (
-                <th
-                  key={key}
-                  aria-sort={
-                    active ? (sort.direction === "asc" ? "ascending" : "descending") : undefined
-                  }
-                >
-                  <button type="button" className="sort" onClick={() => setSort(nextSort(sort, key))}>
-                    {label}
-                    <span aria-hidden="true">
-                      {active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}
-                    </span>
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {sortRows(rows, sort).map((row) => (
-            <Row key={row.id} row={row} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <SortableTable<Key, ManagerRow>
+      columns={COLUMNS}
+      initialSort={{ key: "matchdayPoints", direction: "desc" }}
+      rows={rows}
+      renderRow={(row) => <Cells row={row} />}
+    />
   );
 }
 
-function Row({ row }: { row: ManagerRow }) {
+function Cells({ row }: { row: ManagerRow }) {
   const notes = [
-    row.players.length < LINEUP_SIZE && `nur ${row.players.length} aufgestellt`,
+    row.players.length === 0
+      ? "keine Aufstellung"
+      : row.players.length < LINEUP_SIZE && `nur ${row.players.length} aufgestellt`,
     row.openPlayers > 0 && `${row.openPlayers} noch offen`,
+    row.withoutAverage > 0 && row.expected !== null && `${row.withoutAverage} ohne Schnitt`,
     row.incomplete && "Spielerdaten unvollständig",
   ].filter(Boolean);
 
   return (
-    <tr>
+    <>
       <td>
         <details>
           <summary>{row.name}</summary>
@@ -93,17 +58,7 @@ function Row({ row }: { row: ManagerRow }) {
       </td>
       <td>{show(row.expected)}</td>
       <td>{show(row.matchdayPoints)}</td>
-      <td
-        className={
-          row.difference === null || row.difference === 0
-            ? undefined
-            : row.difference > 0
-              ? "plus"
-              : "minus"
-        }
-      >
-        {row.difference === null ? "–" : signed.format(row.difference)}
-      </td>
-    </tr>
+      <td className={tone(row.difference)}>{signed(row.difference)}</td>
+    </>
   );
 }

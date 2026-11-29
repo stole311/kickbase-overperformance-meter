@@ -1,106 +1,78 @@
 import { redirect } from "next/navigation";
-import { loadComparison, loadLeagues } from "@/lib/dashboard";
-import { KickbaseError } from "@/lib/kickbase/client";
+import { loadLeagues, loadMatchday } from "@/lib/dashboard";
 import { readSession } from "@/lib/session";
-import { logout } from "./actions";
 import { ComparisonTable } from "./comparison-table";
+import { Header, LoadError, Toolbar } from "./shell";
 
-export default async function Home({
+export default async function MatchdayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ liga?: string | string[] }>;
+  searchParams: Promise<{ liga?: string | string[]; tag?: string | string[] }>;
 }) {
   const session = await readSession();
   if (!session) redirect("/login");
 
-  const { liga } = await searchParams;
+  const { liga, tag } = await searchParams;
+  const requestedDay = typeof tag === "string" && /^\d{1,2}$/.test(tag) ? Number(tag) : null;
 
   let data;
   try {
     const leagues = await loadLeagues(session.token);
     const league = leagues.find((l) => l.id === liga) ?? leagues[0];
-    const comparison = league ? await loadComparison(session.token, league.id) : null;
-    data = { leagues, league, comparison };
+    const matchday = league ? await loadMatchday(session.token, league.id, requestedDay) : null;
+    data = { leagues, league, matchday };
   } catch (error) {
     console.error(error);
-    const expired = error instanceof KickbaseError && error.status === 401;
-    return (
-      <main>
-        <div className="card">
-          <h1>Daten konnten nicht geladen werden</h1>
-          <p className="error">
-            {expired
-              ? "Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."
-              : error instanceof Error
-                ? error.message
-                : "Unbekannter Fehler."}
-          </p>
-          <div className="toolbar">
-            <a className="button" href="/">
-              Erneut versuchen
-            </a>
-            <LogoutButton />
-          </div>
-        </div>
-      </main>
-    );
+    return <LoadError error={error} retry="/" />;
   }
 
-  const { leagues, league, comparison } = data;
+  const { leagues, league, matchday } = data;
+  const day = matchday?.day ?? null;
+  const latestDay = matchday?.latestDay ?? null;
+  const isLatest = day === latestDay;
 
   return (
     <main>
-      <header>
-        <div>
-          <h1>{league?.name ?? "Kickbase Overperformance Meter"}</h1>
-          <div className="muted">
-            {comparison?.day != null
-              ? `Spieltag ${comparison.day}`
-              : "Kein Spieltag verfügbar"}
-          </div>
-        </div>
-        <LogoutButton />
-      </header>
+      <Header
+        league={league}
+        view="matchday"
+        subtitle={day === null ? "Kein Spieltag verfügbar" : `Spieltag ${day}`}
+      />
 
-      <form className="toolbar" action="/">
-        {leagues.length > 1 && (
+      <Toolbar action="/" leagues={leagues} league={league}>
+        {latestDay !== null && (
           <label>
-            Liga
-            <select name="liga" defaultValue={league?.id} key={league?.id}>
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
+            Spieltag
+            {/* Leerer Wert heißt "immer der neueste". */}
+            <select name="tag" defaultValue={isLatest ? "" : String(day)} key={day}>
+              {Array.from({ length: latestDay }, (_, i) => latestDay - i).map((d) => (
+                <option key={d} value={d === latestDay ? "" : d}>
+                  {d === latestDay ? `${d} (neuester)` : d}
                 </option>
               ))}
             </select>
           </label>
         )}
-        {leagues.length === 1 && <input type="hidden" name="liga" value={league?.id} />}
-        <button type="submit">{leagues.length > 1 ? "Anzeigen" : "Aktualisieren"}</button>
-      </form>
+      </Toolbar>
 
-      {!comparison ? (
+      {!matchday ? (
         <p>Du bist in keiner Liga.</p>
       ) : (
         <>
-          <ComparisonTable rows={comparison.rows} />
+          {matchday.noPerformanceData && (
+            <p className="error">Kickbase hat keine erkennbaren Leistungsdaten geliefert.</p>
+          )}
+          {day === 1 && <p>Am 1. Spieltag gibt es noch keinen Schnitt zum Vergleichen.</p>}
+          <ComparisonTable key={`${league?.id}-${day}`} rows={matchday.rows} />
           <p className="muted">
-            Ø-Erwartung: Summe der aktuellen Punkteschnitte aller aufgestellten Spieler. Differenz:
-            Spieltagspunkte minus Ø-Erwartung. Solange Spiele offen sind, ist die Differenz nur ein
-            Zwischenstand. Daten werden bis zu 5 Minuten zwischengespeichert.
+            Ø-Erwartung: Summe der Punkteschnitte, die die aufgestellten Spieler vor diesem
+            Spieltag in der laufenden Saison hatten. Spieler ohne früheren Einsatz zählen mit 0.
+            Differenz: Spieltagspunkte minus Ø-Erwartung. Solange Spiele offen sind, ist die
+            Differenz nur ein Zwischenstand. Daten werden bis zu{" "}
+            {isLatest ? "5 Minuten" : "1 Stunde"} zwischengespeichert.
           </p>
         </>
       )}
     </main>
-  );
-}
-
-function LogoutButton() {
-  return (
-    <form action={logout}>
-      <button type="submit" className="secondary">
-        Abmelden
-      </button>
-    </form>
   );
 }

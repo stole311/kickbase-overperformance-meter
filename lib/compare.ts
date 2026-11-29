@@ -1,10 +1,18 @@
-import type { LineupEntry, Player, RankedManager } from "./kickbase/parse.ts";
+import type { Match, RankedManager, Season } from "./kickbase/parse.ts";
 
 export const LINEUP_SIZE = 11;
+/** Vor dem 1. Spieltag gibt es noch keinen Schnitt. */
+export const FIRST_RATED_DAY = 2;
+/** So lange nach dem Anstoß gilt ein Spiel noch als laufend. */
+const MATCH_DURATION_MS = 3 * 60 * 60 * 1000;
+
+/** Spielerdaten: id -> Leistungen aller Saisons. Fehlt eine id, schlug das Laden fehl. */
+export type Histories = ReadonlyMap<string, Season[]>;
 
 export interface PlayerRow {
   id: string;
   name: string;
+  /** Punkteschnitt vor dem Spieltag, null ohne früheren Einsatz. */
   average: number | null;
   points: number | null;
   open: boolean;
@@ -13,46 +21,94 @@ export interface PlayerRow {
 export interface ManagerRow {
   id: string;
   name: string;
-  /** Summe der Punkteschnitte aller aufgestellten Spieler. */
+  /** Summe der Schnitte, die die aufgestellten Spieler vor dem Spieltag hatten. */
   expected: number | null;
   matchdayPoints: number | null;
   difference: number | null;
   /** Aufgestellte Spieler, deren Spiel noch nicht angepfiffen ist. */
   openPlayers: number;
+  /** Aufgestellte Spieler ohne früheren Einsatz. Sie zählen mit 0. */
+  withoutAverage: number;
   /** true, wenn Spielerdaten nicht geladen werden konnten. */
   incomplete: boolean;
   players: PlayerRow[];
 }
 
-/** Die Aufstellung aus der Rangliste hat Vorrang, das Teamcenter ist Ersatz. */
-export function lineupIds(manager: RankedManager, teamcenter: LineupEntry[]): string[] {
-  const ids = manager.lineupIds.length ? manager.lineupIds : teamcenter.map((entry) => entry.id);
-  return [...new Set(ids)];
+/**
+ * Die laufende Saison ist die neueste, die bei irgendeinem Spieler vorkommt. So
+ * rutscht bei einem Neuzugang ohne Einsatz nicht die alte Saison in die Rechnung.
+ */
+export function currentSeason(histories: Histories): string | null {
+  let latest: string | null = null;
+  for (const seasons of histories.values()) {
+    for (const season of seasons) {
+      if (latest === null || season.title > latest) latest = season.title;
+    }
+  }
+  return latest;
+}
+
+function matchesOf(seasons: Season[], title: string | null): Match[] {
+  return seasons.findLast((season) => season.title === title)?.matches ?? [];
+}
+
+/** Schnitt aller Einsätze mit Punkten vor dem angegebenen Spieltag. */
+export function averageBefore(matches: Match[], day: number): number | null {
+  const points = matches.flatMap((m) => (m.day < day && m.points !== null ? [m.points] : []));
+  return points.length ? points.reduce((sum, p) => sum + p, 0) / points.length : null;
+}
+
+/** Bekannte Anstoßzeiten des Spieltags in der laufenden Saison. */
+function kickoffs(day: number, histories: Histories): number[] {
+  const season = currentSeason(histories);
+  return [...histories.values()].flatMap((seasons) =>
+    matchesOf(seasons, season).flatMap((m) =>
+      m.day === day && m.kickoff ? [Date.parse(m.kickoff)] : [],
+    ),
+  );
+}
+
+/** true, wenn alle bekannten Spiele des Spieltags noch nicht angepfiffen sind. */
+export function isDayUpcoming(day: number, histories: Histories, now: number): boolean {
+  const times = kickoffs(day, histories);
+  return times.length > 0 && times.every((time) => time > now);
+}
+
+/** false, solange eines der bekannten Spiele des Spieltags aussteht oder läuft. */
+export function isDayFinished(day: number, histories: Histories, now: number): boolean {
+  return !kickoffs(day, histories).some((time) => time + MATCH_DURATION_MS > now);
 }
 
 export function compareManager(
   manager: RankedManager,
-  teamcenter: LineupEntry[],
-  players: ReadonlyMap<string, Player>,
+  day: number,
+  histories: Histories,
   now: number,
+  names: ReadonlyMap<string, string> = new Map(),
 ): ManagerRow {
-  const entries = new Map(teamcenter.map((entry) => [entry.id, entry]));
+  const season = currentSeason(histories);
+  let incomplete = false;
 
-  const rows = lineupIds(manager, teamcenter).map((playerId): PlayerRow => {
-    const entry = entries.get(playerId);
-    const player = players.get(playerId);
+  const players = [...new Set(manager.lineupIds)].map((id): PlayerRow => {
+    const seasons = histories.get(id);
+    if (!seasons) incomplete = true;
+    const matches = matchesOf(seasons ?? [], season);
+    const match = matches.find((m) => m.day === day);
     return {
-      id: playerId,
-      name: player?.name ?? entry?.name ?? `Spieler ${playerId}`,
-      average: player ? (player.average ?? 0) : null,
-      points: entry?.points ?? null,
-      open: entry?.kickoff ? Date.parse(entry.kickoff) > now : false,
+      id,
+      name: names.get(id) ?? `Spieler ${id}`,
+      average: averageBefore(matches, day),
+      points: match?.points ?? null,
+      open: match?.kickoff ? Date.parse(match.kickoff) > now : false,
     };
   });
 
+  const withAverage = players.filter((p) => p.average !== null);
   // Fehlt auch nur ein Spieler, wäre die Summe irreführend niedrig.
-  const incomplete = rows.some((row) => row.average === null);
-  const expected = incomplete ? null : rows.reduce((sum, row) => sum + (row.average ?? 0), 0);
+  const expected =
+    incomplete || withAverage.length === 0
+      ? null
+      : Math.round(withAverage.reduce((sum, p) => sum + (p.average ?? 0), 0));
 
   return {
     id: manager.id,
@@ -63,44 +119,9 @@ export function compareManager(
       expected === null || manager.matchdayPoints === null
         ? null
         : manager.matchdayPoints - expected,
-    openPlayers: rows.filter((row) => row.open).length,
+    openPlayers: players.filter((p) => p.open).length,
+    withoutAverage: players.length - withAverage.length,
     incomplete,
-    players: rows,
+    players,
   };
-}
-
-export type SortKey = "name" | "expected" | "matchdayPoints" | "difference";
-export type SortDirection = "asc" | "desc";
-
-export interface Sort {
-  key: SortKey;
-  direction: SortDirection;
-}
-
-/** Beste Spieltagsleistung zuerst. */
-export const DEFAULT_SORT: Sort = { key: "matchdayPoints", direction: "desc" };
-
-/** Erneuter Klick dreht die Richtung. Neue Zahlenspalten starten mit dem höchsten Wert. */
-export function nextSort(current: Sort, key: SortKey): Sort {
-  if (current.key === key) {
-    return { key, direction: current.direction === "asc" ? "desc" : "asc" };
-  }
-  return { key, direction: key === "name" ? "asc" : "desc" };
-}
-
-/** Fehlende Werte stehen in beiden Richtungen am Ende, Gleichstände sortiert der Name. */
-export function sortRows(rows: ManagerRow[], sort: Sort = DEFAULT_SORT): ManagerRow[] {
-  const { key } = sort;
-  const factor = sort.direction === "asc" ? 1 : -1;
-  const byName = (a: ManagerRow, b: ManagerRow) => a.name.localeCompare(b.name, "de");
-
-  return [...rows].sort((a, b) => {
-    if (key === "name") return factor * byName(a, b);
-    const x = a[key];
-    const y = b[key];
-    if (x === null || y === null) {
-      return Number(x === null) - Number(y === null) || byName(a, b);
-    }
-    return factor * (x - y) || byName(a, b);
-  });
 }
